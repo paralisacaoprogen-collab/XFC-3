@@ -1,0 +1,398 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>XFC - Gestão & Cobrança</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;700;900&display=swap');
+        body { 
+            font-family: 'Inter', sans-serif; color: white; 
+            background: linear-gradient(rgba(0,0,0,0.85), rgba(0,0,0,0.95)), url('XFC.jpeg');
+            background-size: cover; background-position: center; background-attachment: fixed; min-height: 100vh;
+        }
+        .glass { background: rgba(15, 15, 15, 0.9); backdrop-filter: blur(14px); border: 1px solid rgba(251, 191, 36, 0.2); }
+        .pos-GOL { background: #ef4444; } .pos-ZAG { background: #3b82f6; }
+        .pos-MEI { background: #fbbf24; color: black; } .pos-ATA { background: #f97316; }
+        [x-cloak] { display: none !important; }
+        .tab-active { border-bottom: 2px solid #fbbf24; color: #fbbf24; }
+    </style>
+</head>
+<body x-data="xfcApp()" x-init="init()">
+
+    <header class="bg-yellow-500 p-4 sticky top-0 z-50 shadow-2xl text-black">
+        <div class="max-w-4xl mx-auto flex justify-between items-center">
+            <div class="flex gap-2">
+                <button @click="resetarCiclo()" class="text-[10px] bg-black text-white px-3 py-2 rounded-lg font-black uppercase italic">🔒 Zerar</button>
+                <button @click="abrirFinanceiro()" class="text-[18px] bg-black text-white px-3 py-1 rounded-lg">💰</button>
+            </div>
+            <h1 class="font-black italic text-3xl uppercase tracking-tighter text-black">XFC</h1>
+            <span class="text-[10px] font-black bg-black text-yellow-500 px-3 py-1 rounded-full" x-text="`${listaSorteio.length} JOGS`"></span>
+        </div>
+    </header>
+
+    <main class="max-w-4xl mx-auto p-4 py-6 space-y-6">
+        <div x-show="etapa === 'lista'" class="grid grid-cols-3 gap-2 px-2">
+            <div class="glass p-2 rounded-xl text-center border-b-2 border-red-500">
+                <p class="text-[8px] uppercase text-slate-400 font-bold">Goleiros</p>
+                <p class="text-lg font-black text-red-500" x-text="contagem().goleiros"></p>
+            </div>
+            <div class="glass p-2 rounded-xl text-center border-b-2 border-yellow-500">
+                <p class="text-[8px] uppercase text-slate-400 font-bold">Craques</p>
+                <p class="text-lg font-black text-yellow-500" x-text="contagem().craques"></p>
+            </div>
+            <div class="glass p-2 rounded-xl text-center border-b-2 border-blue-500">
+                <p class="text-[8px] uppercase text-slate-400 font-bold">Visitantes</p>
+                <p class="text-lg font-black text-blue-500" x-text="contagem().visitantes"></p>
+            </div>
+        </div>
+
+        <div x-show="etapa === 'lista'" class="space-y-6">
+            <button @click="abrirInscricao()" class="w-full bg-yellow-500 text-black py-5 rounded-2xl font-black text-xl shadow-xl uppercase active:scale-95 transition-all">⚽ ENTRAR NA LISTA</button>
+            
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <template x-for="(j, i) in listaSorteio" :key="j.id">
+                    <div @click="editarJogador(j)" class="glass p-4 rounded-2xl flex justify-between items-center border-l-4 border-yellow-500 cursor-pointer active:bg-white/10 transition-all">
+                        <div class="flex items-center gap-4">
+                            <div :class="'pos-' + j.posicao" class="w-10 h-10 rounded-xl flex items-center justify-center font-black text-[11px]" x-text="j.posicao"></div>
+                            <div>
+                                <div class="font-black uppercase text-white text-sm flex items-center gap-2">
+                                    <span x-text="j.nome"></span>
+                                    <span class="text-yellow-500 text-[10px]" x-text="'★'.repeat(j.nivel)"></span>
+                                </div>
+                                <div class="text-[9px] text-slate-500 font-bold uppercase tracking-widest" x-text="j.tipo"></div>
+                            </div>
+                        </div>
+                    </div>
+                </template>
+            </div>
+            
+            <button x-show="listaSorteio.length >= 4" @click="confirmarSorteio()" class="w-full bg-white text-black py-4 rounded-2xl font-black text-lg uppercase shadow-xl">🔒 Sortear Equipes</button>
+        </div>
+
+        <div x-show="etapa === 'resultado'" x-cloak class="space-y-6">
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <template x-for="(time, i) in timesGerados">
+                    <div class="glass rounded-3xl overflow-hidden shadow-2xl border-t-4" :class="i === 0 ? 'border-yellow-500' : 'border-zinc-700'">
+                        <div :class="i === 0 ? 'bg-yellow-500 text-black' : 'bg-zinc-800 text-yellow-500'" 
+                             class="p-4 font-black text-center uppercase text-sm tracking-widest" x-text="i === 0 ? '🟨 TIME AMARELO' : '⬛ TIME PRETO'"></div>
+                        <div class="p-3 space-y-2">
+                            <template x-for="p in time">
+                                <div class="bg-black/40 p-3 rounded-xl flex justify-between items-center border border-white/5">
+                                    <span class="font-bold uppercase text-xs text-slate-200" x-text="p.nome"></span>
+                                    <span :class="'pos-' + p.posicao" class="text-[8px] font-black px-2 py-0.5 rounded text-white" x-text="p.posicao"></span>
+                                </div>
+                            </template>
+                        </div>
+                    </div>
+                </template>
+            </div>
+            <div class="flex gap-2">
+                <button @click="compartilharWhatsApp()" class="flex-1 bg-green-600 text-white py-4 rounded-2xl font-black uppercase text-sm">WhatsApp</button>
+                <button @click="etapa = 'lista'" class="flex-1 bg-zinc-800 text-white py-4 rounded-2xl font-black uppercase text-sm">Voltar</button>
+            </div>
+        </div>
+    </main>
+
+    <div x-show="showFinanceiro" class="fixed inset-0 bg-black/95 z-[400] flex items-center justify-center p-4" x-cloak x-transition>
+        <div class="glass p-6 rounded-[30px] w-full max-w-md space-y-6 border-yellow-500 shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
+            <div class="flex justify-between items-center pb-2">
+                <h3 class="font-black text-yellow-500 uppercase italic text-sm">Relatório Financeiro</h3>
+                <span class="text-[9px] text-slate-400 font-bold" x-text="mesAtualNome()"></span>
+            </div>
+
+            <div class="flex border-b border-white/10 text-[9px] font-black uppercase tracking-widest">
+                <button @click="tabFin = 'vis'" class="flex-1 py-3" :class="tabFin === 'vis' ? 'tab-active' : 'text-slate-500'">Visitantes</button>
+                <button @click="tabFin = 'fix'" class="flex-1 py-3" :class="tabFin === 'fix' ? 'tab-active' : 'text-slate-500'">Status Fixos</button>
+                <button @click="tabFin = 'gestao'" class="flex-1 py-3" :class="tabFin === 'gestao' ? 'tab-active' : 'text-slate-500'">Cadastrar Elenco</button>
+            </div>
+            
+            <div class="flex-1 overflow-y-auto space-y-2 pr-2">
+                <template x-if="tabFin === 'vis'">
+                    <div class="space-y-2">
+                        <template x-for="pag in filtrarFinanceiroMes('visitante')">
+                            <div class="flex justify-between items-center bg-white/5 p-3 rounded-xl border border-white/5">
+                                <span class="font-black uppercase text-[11px]" x-text="pag.nome"></span>
+                                <span class="text-green-500 font-black text-[10px]">PAGO ✅</span>
+                            </div>
+                        </template>
+                    </div>
+                </template>
+
+                <template x-if="tabFin === 'fix'">
+                    <div class="space-y-2">
+                        <template x-for="j in getStatusFixos()">
+                            <div class="flex justify-between items-center bg-white/5 p-3 rounded-xl border border-white/5" :class="j.pago ? 'opacity-100' : 'opacity-50'">
+                                <div>
+                                    <p class="font-black uppercase text-[11px]" x-text="j.nome"></p>
+                                    <p class="text-[7px] uppercase font-bold text-yellow-500" x-text="j.tipo"></p>
+                                </div>
+                                <div class="text-right">
+                                    <span :class="j.pago ? 'text-green-500' : 'text-red-500'" class="font-black text-[10px] uppercase italic" x-text="j.pago ? 'PAGO ✅' : 'PENDENTE ❌'"></span>
+                                    <p class="text-[8px] font-bold text-slate-500" x-text="`R$ ${j.valor},00`"></p>
+                                </div>
+                            </div>
+                        </template>
+                    </div>
+                </template>
+
+                <template x-if="tabFin === 'gestao'">
+                    <div class="space-y-4">
+                        <div class="bg-yellow-500/10 p-4 rounded-2xl border border-yellow-500/20 space-y-3">
+                            <input x-model="novoFixo.nome" type="text" placeholder="NOME DO CRAQUE" class="w-full bg-black border border-white/10 p-3 rounded-xl text-[10px] font-black uppercase outline-none focus:border-yellow-500">
+                            <div class="flex gap-2">
+                                <select x-model="novoFixo.tipo" class="flex-1 bg-black border border-white/10 p-3 rounded-xl text-[10px] font-black uppercase outline-none">
+                                    <option value="mensalista">Mensalista (70,00)</option>
+                                    <option value="mantenedor">Mantenedor (100,00)</option>
+                                </select>
+                                <button @click="adicionarFixoDireto()" class="bg-yellow-500 text-black px-6 rounded-xl font-black text-[10px] uppercase">Salvar</button>
+                            </div>
+                        </div>
+                        <div class="space-y-2">
+                            <template x-for="j in baseFixos">
+                                <div class="flex justify-between items-center bg-white/5 p-3 rounded-xl border border-white/5">
+                                    <span class="font-black uppercase text-[10px]" x-text="j.nome"></span>
+                                    <button @click="removerFixoBase(j.nome)" class="text-red-500 font-black text-[8px] uppercase border border-red-500/30 px-2 py-1 rounded hover:bg-red-500 hover:text-white transition">Excluir</button>
+                                </div>
+                            </template>
+                        </div>
+                    </div>
+                </template>
+            </div>
+
+            <div x-show="tabFin !== 'gestao'" class="bg-yellow-500 p-4 rounded-2xl text-black shadow-lg">
+                <div class="flex justify-between items-center font-black">
+                    <span class="uppercase text-[10px]">Arrecadação Realizada</span>
+                    <span class="text-xl" x-text="`R$ ${calcularTotalMes()},00`"></span>
+                </div>
+            </div>
+            <button @click="showFinanceiro = false" class="w-full text-slate-500 text-[10px] font-black uppercase tracking-widest pt-2">Sair</button>
+        </div>
+    </div>
+
+    <div x-show="showPix" class="fixed inset-0 bg-black/98 z-[250] flex items-center justify-center p-4 text-center" x-cloak x-transition>
+        <div class="max-w-sm w-full space-y-6">
+            <h2 class="text-2xl font-black text-yellow-500 uppercase italic">Pagamento Visitante</h2>
+            <div class="glass p-6 rounded-3xl space-y-4 border-yellow-500/50">
+                <p class="text-xs text-slate-300 font-bold uppercase">Valor: <span class="text-yellow-500 text-lg">R$ 15,00</span></p>
+                <div class="bg-white p-3 rounded-xl text-black break-all text-[9px] font-mono select-all shadow-inner" x-text="pixPayload"></div>
+                <button @click="copiarPix()" class="w-full bg-zinc-800 text-white py-3 rounded-xl font-bold text-[10px] uppercase">📋 Copiar Código Pix</button>
+            </div>
+            <button @click="confirmarPagamento()" class="w-full bg-yellow-500 text-black py-5 rounded-2xl font-black uppercase shadow-xl">Já realizei o pagamento ✅</button>
+        </div>
+    </div>
+
+    <div x-show="showRegras" class="fixed inset-0 bg-black/98 z-[300] flex items-center justify-center p-4 text-center" x-cloak x-transition>
+        <div class="max-w-sm w-full space-y-6">
+            <h2 class="text-2xl font-black text-yellow-500 uppercase italic">Atenção Visitante</h2>
+            <div class="glass p-6 rounded-3xl space-y-4 text-left border-yellow-500/50 shadow-2xl">
+                <p class="text-[12px] font-bold uppercase text-red-500">🚫 Proibido Carrinho.</p>
+                <p class="text-[12px] font-bold uppercase text-blue-500">🛡️ Prioridade Mensalistas.</p>
+                <p class="text-[12px] font-bold uppercase text-green-500">⏱️ Tempo: 20min (1ª) / 10min.</p>
+            </div>
+            <button @click="fecharRegras()" :disabled="tempoRegras > 0" :class="tempoRegras > 0 ? 'bg-zinc-800 text-zinc-500' : 'bg-yellow-500 text-black'" class="w-full py-5 rounded-2xl font-black uppercase transition-all shadow-xl">
+                <span x-text="tempoRegras > 0 ? `Aguarde ${tempoRegras}s...` : 'Entendi ✅'"></span>
+            </button>
+        </div>
+    </div>
+
+    <div x-show="showModal" class="fixed inset-0 bg-black/95 z-[200] flex items-center justify-center p-4" x-cloak x-transition>
+        <div class="glass p-8 rounded-[40px] w-full max-w-sm space-y-6 border-yellow-500 shadow-2xl">
+            <h3 class="text-center font-black text-yellow-500 uppercase italic" x-text="editandoId ? 'Painel de Edição' : 'Ficha XFC'"></h3>
+            <div class="space-y-4">
+                <input x-model="form.nome" @input="checkIn()" :disabled="editandoId" type="text" placeholder="SEU NOME" class="w-full bg-black p-5 rounded-2xl border border-white/10 text-white uppercase font-black outline-none focus:border-yellow-500 shadow-inner">
+                <div class="grid grid-cols-2 gap-3">
+                    <select x-model="form.posicao" class="bg-black p-4 rounded-xl text-white text-[11px] font-bold border border-white/10 uppercase outline-none">
+                        <option value="GOL">Goleiro</option><option value="ZAG">Zagueiro</option><option value="MEI">Meio</option><option value="ATA">Atacante</option>
+                    </select>
+                    <select x-model="form.tipo" class="bg-black p-4 rounded-xl text-white text-[11px] font-bold border border-white/10 uppercase outline-none">
+                        <option value="visitante">Visitante</option><option value="mensalista">Mensalista</option><option value="mantenedor">Mantenedor</option>
+                    </select>
+                </div>
+                <div class="flex justify-center gap-6 bg-black/40 p-4 rounded-2xl border border-white/5">
+                    <template x-for="n in [1,2,3]">
+                        <button @click="form.nivel = n" :class="form.nivel >= n ? 'text-yellow-500 scale-110' : 'text-zinc-800'" class="text-3xl transition-all">★</button>
+                    </template>
+                </div>
+            </div>
+            <button @click="salvar()" class="w-full bg-yellow-500 text-black py-5 rounded-2xl font-black uppercase shadow-lg active:scale-95 transition" x-text="editandoId ? 'Atualizar Dados' : 'Confirmar Presença'"></button>
+            <button @click="showModal = false" class="w-full text-slate-600 text-[10px] font-black uppercase tracking-widest">Cancelar</button>
+        </div>
+    </div>
+
+    <script>
+        const API = "https://api.npoint.io/af23b1be1b7083d862a9"; 
+        
+        function xfcApp() {
+            return {
+                etapa: 'lista', showModal: false, showRegras: false, showPix: false, showFinanceiro: false, tabFin: 'vis',
+                tempoRegras: 15, timesGerados: [], listaSorteio: [], financeiro: [], baseFixos: [],
+                novoFixo: { nome: '', tipo: 'mensalista' },
+                pixPayload: "00020101021126360014br.gov.bcb.pix011442180353000160520400005303986540515.005802BR5920ALMEIDA REPRESENTACO6009SAO PAULO62070503***630428BB",
+                form: { nome: '', posicao: 'MEI', tipo: 'visitante', nivel: 2 },
+                senhaMestra: 'Diretoria', editandoId: null,
+                dbLocal: JSON.parse(localStorage.getItem('xfc_history') || '[]'),
+
+                async init() { await this.sync(); setInterval(() => this.sync(), 30000); },
+
+                async sync() {
+                    try {
+                        const r = await fetch(`${API}?t=${Date.now()}`);
+                        const d = await r.json();
+                        this.listaSorteio = d.sorteio || [];
+                        this.timesGerados = d.times_gerados || [];
+                        this.financeiro = d.financeiro || [];
+                        this.baseFixos = d.baseFixos || [];
+                        this.etapa = (this.timesGerados.length > 0) ? 'resultado' : 'lista';
+                    } catch(e) {}
+                },
+
+                async save(s, tg, fin, bFix) {
+                    await fetch(API, { 
+                        method: 'POST', 
+                        headers: {'Content-Type': 'application/json'}, 
+                        body: JSON.stringify({ sorteio: s, times_gerados: tg, financeiro: fin || this.financeiro, baseFixos: bFix || this.baseFixos }) 
+                    });
+                    await this.sync();
+                },
+
+                // Lógica de Status de Pagamento
+                getStatusFixos() {
+                    const ref = `${new Date().getMonth() + 1}-${new Date().getFullYear()}`;
+                    return this.baseFixos.map(f => {
+                        const registroPagamento = this.financeiro.find(p => p.nome === f.nome && p.referencia === ref);
+                        return {
+                            ...f,
+                            pago: !!registroPagamento,
+                            valor: f.tipo === 'mensalista' ? 70 : 100
+                        };
+                    }).sort((a, b) => b.pago - a.pago);
+                },
+
+                // GESTÃO DE FIXOS
+                async adicionarFixoDireto() {
+                    const n = this.novoFixo.nome.trim().toUpperCase();
+                    if(!n) return;
+                    if(this.baseFixos.some(f => f.nome === n)) return alert("Já cadastrado");
+                    let novaBase = [...this.baseFixos, { nome: n, tipo: this.novoFixo.tipo }];
+                    await this.save(this.listaSorteio, this.timesGerados, this.financeiro, novaBase);
+                    this.novoFixo.nome = '';
+                },
+
+                async removerFixoBase(nome) {
+                    if(!confirm(`Remover ${nome}?`)) return;
+                    let novaBase = this.baseFixos.filter(f => f.nome !== nome);
+                    await this.save(this.listaSorteio, this.timesGerados, this.financeiro, novaBase);
+                },
+
+                // FINANCEIRO
+                filtrarFinanceiroMes(tipo) {
+                    const ref = `${new Date().getMonth() + 1}-${new Date().getFullYear()}`;
+                    return this.financeiro.filter(p => p.referencia === ref && p.tipo === tipo);
+                },
+
+                calcularTotalMes() {
+                    const ref = `${new Date().getMonth() + 1}-${new Date().getFullYear()}`;
+                    return this.financeiro.filter(p => p.referencia === ref).reduce((acc, curr) => acc + curr.valor, 0);
+                },
+
+                // AUXILIARES
+                contagem() {
+                    return {
+                        goleiros: this.listaSorteio.filter(j => j.posicao === 'GOL').length,
+                        craques: this.listaSorteio.filter(j => j.nivel === 3).length,
+                        visitantes: this.listaSorteio.filter(j => j.tipo === 'visitante').length
+                    }
+                },
+
+                mesAtualNome() { return new Intl.DateTimeFormat('pt-BR', { month: 'long', year: 'numeric' }).format(new Date()).toUpperCase(); },
+
+                abrirFinanceiro() {
+                    if (prompt("🔐 Senha DIRETORIA:") === this.senhaMestra) this.showFinanceiro = true;
+                    else alert("Acesso Negado");
+                },
+
+                abrirInscricao() { 
+                    this.editandoId = null; 
+                    this.form = { nome: '', posicao: 'MEI', tipo: 'visitante', nivel: 2 }; 
+                    this.showModal = true; 
+                },
+
+                checkIn() {
+                    const n = this.form.nome.toUpperCase();
+                    const fixo = this.baseFixos.find(f => f.nome === n);
+                    if(fixo) { this.form.tipo = fixo.tipo; this.form.nivel = 3; return; }
+                    const b = this.dbLocal.find(j => j.nome === n);
+                    if(b) { Object.assign(this.form, b); }
+                },
+
+                async salvar() {
+                    const n = this.form.nome.trim().toUpperCase();
+                    if(!n) return;
+                    if(!this.editandoId && this.form.tipo === 'visitante' && !this.showPix) { this.showPix = true; return; }
+
+                    let novaLista = [...this.listaSorteio];
+                    let novoFin = [...this.financeiro];
+                    const ref = `${new Date().getMonth() + 1}-${new Date().getFullYear()}`;
+
+                    if(!this.editandoId) {
+                        if(this.listaSorteio.some(j => j.nome === n)) return alert("Já na lista!");
+                        novaLista.push({ id: Date.now(), ...this.form, nome: n });
+                        
+                        let v = 15;
+                        if(this.form.tipo === 'mensalista') v = 70;
+                        if(this.form.tipo === 'mantenedor') v = 100;
+
+                        if(!novoFin.some(f => f.nome === n && f.referencia === ref)) {
+                            novoFin.push({ nome: n, tipo: this.form.tipo, valor: v, data: new Date().toLocaleDateString('pt-BR'), referencia: ref });
+                        }
+                    } else {
+                        novaLista = novaLista.map(j => j.id === this.editandoId ? { ...this.form, nome: n } : j);
+                    }
+
+                    localStorage.setItem('xfc_history', JSON.stringify([...this.dbLocal.filter(j => j.nome !== n), { nome: n, posicao: this.form.posicao, nivel: this.form.nivel, tipo: this.form.tipo }]));
+                    await this.save(novaLista, this.timesGerados, novoFin);
+                    this.showModal = false;
+
+                    if(!this.editandoId && this.form.tipo === 'visitante') {
+                        this.showRegras = true; this.tempoRegras = 15;
+                        let timer = setInterval(() => { if(this.tempoRegras > 0) this.tempoRegras--; else clearInterval(timer); }, 1000);
+                    } else { confetti(); }
+                },
+
+                copiarPix() { navigator.clipboard.writeText(this.pixPayload); alert("Pix Copiado!"); },
+                confirmarPagamento() { this.showPix = false; this.salvar(); },
+                fecharRegras() { this.showRegras = false; confetti(); },
+                
+                async confirmarSorteio() {
+                    if (prompt("🔐 Senha DIRETORIA:") !== this.senhaMestra) return;
+                    const t1 = [], t2 = [], jogs = [...this.listaSorteio].sort((a, b) => b.nivel - a.nivel), gols = jogs.filter(j => j.posicao === 'GOL'), linha = jogs.filter(j => j.posicao !== 'GOL');
+                    if(gols.length >= 2) { t1.push(gols[0]); t2.push(gols[1]); linha.push(...gols.slice(2)); } else if(gols.length === 1) t1.push(gols[0]);
+                    linha.forEach((j, i) => { (i % 2 === 0) ? t1.push(j) : t2.push(j); });
+                    await this.save(this.listaSorteio, [t1, t2]);
+                    confetti({ particleCount: 200 });
+                },
+
+                compartilharWhatsApp() {
+                    let msg = "⚽ *XFC - TIMES DEFINIDOS* ⚽\n\n";
+                    this.timesGerados.forEach((time, i) => {
+                        msg += `${i === 0 ? "🟨 *AMARELO*" : "⬛ *PRETO*"}\n`;
+                        time.forEach(p => msg += `• ${p.nome} (${p.posicao})\n`);
+                        msg += "\n";
+                    });
+                    window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(msg)}`);
+                },
+
+                async resetarCiclo() { if (prompt("🔐 Senha DIRETORIA:") === this.senhaMestra) await this.save([], []); },
+                editarJogador(j) {
+                    if (prompt("🔐 Senha DIRETORIA:") !== this.senhaMestra) return alert("Acesso Negado");
+                    this.editandoId = j.id; this.form = { ...j }; this.showModal = true;
+                }
+            }
+        }
+    </script>
+</body>
+</html>
